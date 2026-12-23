@@ -151,6 +151,8 @@
     coyoteTimer: 0,
     jumpBuffer: 0,
     instability: 0,
+    stability: 100,
+    carriedPotion: null,
     bubbleTimer: 0,
     scarfPoints: Array.from({ length: 7 }, (_, i) => ({ x: 165 - i * 8, y: GROUND_Y - 46 }))
   };
@@ -254,6 +256,8 @@
     player.coyoteTimer = 0;
     player.jumpBuffer = 0;
     player.instability = 0;
+    player.stability = 100;
+    player.carriedPotion = POTION_TYPES[2]; // Start carrying glowing Emerald potion
     player.bubbleTimer = 0;
     player.scarfPoints.forEach((p, i) => {
       p.x = player.x - i * 8;
@@ -608,19 +612,40 @@
     player.runCycle += dt * (speed / 28);
 
     // Ambient bubbles from the unstable potion satchel
+    const activeColor = player.carriedPotion ? player.carriedPotion.color : '#39e0a6';
     player.bubbleTimer -= dt;
     if (player.bubbleTimer <= 0) {
-      player.bubbleTimer = 0.24 + Math.random() * 0.28;
+      player.bubbleTimer = (player.stability < 35 ? 0.12 : 0.24) + Math.random() * 0.22;
       particles.push({
         x: player.x - 16 + (Math.random() - 0.5) * 6,
         y: player.y - (player.ducking ? 34 : 52),
         vx: -speed * 0.18 + (Math.random() - 0.5) * 28,
         vy: -55 - Math.random() * 45,
         r: 2 + Math.random() * 2.5,
-        color: Math.random() > 0.4 ? '#39e0a6' : '#ffe39c',
+        color: Math.random() > 0.35 ? activeColor : '#ffe39c',
         life: 0.45 + Math.random() * 0.35,
         maxLife: 0.8
       });
+    }
+
+    // Potion stability mechanic: moving too quickly drains stability
+    if (player.carriedPotion) {
+      const movingFast = Math.abs(player.vx) > 235;
+      if (movingFast) {
+        player.stability = Math.max(0, player.stability - 12 * dt);
+      } else if (speed > 560) {
+        player.stability = Math.max(0, player.stability - 3.2 * dt);
+      } else {
+        player.stability = Math.min(100, player.stability + 2.2 * dt);
+      }
+
+      if (player.stability <= 0) {
+        shatterCarriedPotion('UNSTABLE!');
+        if (lives <= 0) {
+          endGame();
+          return;
+        }
+      }
     }
 
     updateScarf(dt, speed);
@@ -634,12 +659,20 @@
     for (let i = deliveryPosts.length - 1; i >= 0; i--) {
       const post = deliveryPosts[i];
       post.x -= dx;
-      if (!post.delivered && post.x <= player.x) {
+      const inZone = Math.abs(post.x - player.x) <= 36;
+      if (!post.delivered && inZone) {
         post.delivered = true;
-        const bonus = 150;
+        const stabilityBonus = player.carriedPotion ? Math.round(player.stability) : 0;
+        const bonus = (player.carriedPotion ? 150 : 60) + stabilityBonus;
         score += bonus;
+        if (player.carriedPotion) {
+          player.stability = 100;
+        } else {
+          player.carriedPotion = POTION_TYPES[Math.floor(Math.random() * POTION_TYPES.length)];
+          player.stability = 100;
+        }
         Sound.delivery();
-        addFloatingText(post.x, GROUND_Y - 130, `DELIVERY +${bonus}!`, '#ffe39c', 26);
+        addFloatingText(post.x, GROUND_Y - 135, `DELIVERY +${bonus}!`, '#ffe39c', 26);
         spawnBurst(post.x, GROUND_Y - 95, '#ffe39c', 22, 180);
         spawnBurst(post.x, GROUND_Y - 95, '#4de0b2', 12, 150);
       }
@@ -670,7 +703,7 @@
       h: pH
     };
 
-    // Update obstacles
+    // Update obstacles with solid collision for crates
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
       o.x -= dx * (o.type === 'bat' ? 1.14 : 1);
@@ -682,19 +715,31 @@
         h: o.h * 0.85
       };
 
-      if (player.invuln <= 0 && rectsOverlap(playerBox, box)) {
-        lives--;
-        combo = 0;
-        player.invuln = 1.35;
-        shakeTime = 0.28;
-        shakeMag = 9;
-        Sound.hit();
-        spawnBurst(player.x, player.y - 36, '#ff5d7a', 18, 170);
-        addFloatingText(player.x, player.y - 84, 'CRASH!', '#ff7d95', 22);
-
-        if (lives <= 0) {
-          endGame();
-          return;
+      if (rectsOverlap(playerBox, box)) {
+        if (o.type === 'crate') {
+          // Solid collision: land on top if falling onto it, otherwise push player away
+          const prevBottom = player.y - player.vy * dt;
+          if (player.vy >= 0 && prevBottom <= box.y + 14) {
+            player.y = box.y;
+            player.vy = 0;
+            player.grounded = true;
+            player.jumpsLeft = 2;
+          } else {
+            player.x = Math.max(85, box.x - 16);
+            if (player.invuln <= 0) {
+              damageStability(34, 'BUMP!');
+              if (lives <= 0) {
+                endGame();
+                return;
+              }
+            }
+          }
+        } else if (player.invuln <= 0) {
+          damageStability(40, 'CRASH!');
+          if (lives <= 0) {
+            endGame();
+            return;
+          }
         }
       }
 
@@ -717,6 +762,8 @@
         const mult = 1 + Math.min(combo - 1, 5) * 0.25;
         const pts = Math.round(p.type.points * mult);
         score += pts;
+        player.carriedPotion = p.type;
+        player.stability = Math.min(100, player.stability + 22);
         Sound.potion(combo);
         spawnBurst(p.x, bobY, p.type.color, 12, 130);
         addFloatingText(
@@ -767,6 +814,31 @@
       curr.x += (targetX - curr.x) * Math.min(1, dt * 18);
       curr.y += (targetY - curr.y) * Math.min(1, dt * 16);
     }
+  }
+
+  function damageStability(amount, label) {
+    combo = 0;
+    player.invuln = 1.25;
+    player.stability = Math.max(0, player.stability - amount);
+    shakeTime = 0.24;
+    shakeMag = 8;
+    Sound.hit();
+    spawnBurst(player.x, player.y - 36, '#ff5d7a', 14, 150);
+    addFloatingText(player.x, player.y - 84, label, '#ff7d95', 22);
+    if (player.stability <= 0) {
+      shatterCarriedPotion('SHATTERED!');
+    }
+  }
+
+  function shatterCarriedPotion(label) {
+    const col = player.carriedPotion ? player.carriedPotion.color : '#ff5d7a';
+    lives--;
+    player.stability = 100;
+    player.invuln = 1.35;
+    shakeTime = 0.34;
+    shakeMag = 11;
+    spawnBurst(player.x - 16, player.y - 46, col, 22, 190);
+    addFloatingText(player.x, player.y - 102, label, '#ff7d95', 24);
   }
 
   function endGame() {
@@ -1573,6 +1645,34 @@
       ctx.font = '700 14px system-ui, -apple-system, sans-serif';
       ctx.fillText(`COMBO x${combo}`, 132, 60);
     }
+
+    // Potion Stability Bar in HUD
+    const barX = 28;
+    const barY = 56;
+    const barW = 110;
+    const barH = 10;
+    const pct = Math.max(0, Math.min(1, player.stability / 100));
+    const stabColor = pct > 0.55 ? '#4de0b2' : pct > 0.25 ? '#ffd166' : '#ff4f79';
+
+    ctx.fillStyle = 'rgba(14, 18, 38, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 5);
+    ctx.fill();
+
+    ctx.fillStyle = stabColor;
+    ctx.beginPath();
+    ctx.roundRect(barX + 1.5, barY + 1.5, Math.max(0, (barW - 3) * pct), barH - 3, 4);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 240, 220, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 5);
+    ctx.stroke();
+
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(248, 241, 223, 0.85)';
+    ctx.fillText('STABILITY', barX, barY + 13);
   }
 
   function render() {
