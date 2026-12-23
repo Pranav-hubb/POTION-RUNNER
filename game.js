@@ -13,10 +13,13 @@
   const titleOverlay = document.getElementById('titleOverlay');
   const pauseOverlay = document.getElementById('pauseOverlay');
   const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const victoryOverlay = document.getElementById('victoryOverlay');
   const startBtn = document.getElementById('startBtn');
   const resumeBtn = document.getElementById('resumeBtn');
   const restartFromPauseBtn = document.getElementById('restartFromPauseBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const restartTopBtn = document.getElementById('restartTopBtn');
+  const playAgainBtn = document.getElementById('playAgainBtn');
   const muteBtn = document.getElementById('muteBtn');
   const muteIcon = document.getElementById('muteIcon');
   const pauseBtn = document.getElementById('pauseBtn');
@@ -25,6 +28,10 @@
   const bestScoreEl = document.getElementById('bestScore');
   const finalPotionsEl = document.getElementById('finalPotions');
   const finalDistanceEl = document.getElementById('finalDistance');
+  const victoryScoreEl = document.getElementById('victoryScore');
+  const victoryBestEl = document.getElementById('victoryBest');
+  const victoryPotionsEl = document.getElementById('victoryPotions');
+  const victoryDeliveriesEl = document.getElementById('victoryDeliveries');
 
   // Persistent High Score
   const BEST_KEY = 'potion_runner_best_v1';
@@ -102,6 +109,17 @@
         tone(392, 330, 0.28, 'triangle', 0.08, 0);
         tone(329.6, 261.6, 0.34, 'triangle', 0.08, 0.16);
         tone(261.6, 174.6, 0.5, 'sine', 0.09, 0.34);
+      },
+      victory() {
+        ensure();
+        const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        fanfare.forEach((n, i) => tone(n, n, 0.34, 'triangle', 0.08, i * 0.085));
+      },
+      musicNote(step) {
+        if (muted || !ac || ac.state !== 'running') return;
+        const scale = [261.6, 329.6, 392.0, 493.9, 523.3, 493.9, 392.0, 329.6];
+        const freq = scale[step % scale.length];
+        tone(freq, freq, 0.38, 'sine', 0.022);
       }
     };
   })();
@@ -111,8 +129,12 @@
     TITLE: 'title',
     PLAYING: 'playing',
     PAUSED: 'paused',
-    GAMEOVER: 'gameover'
+    GAMEOVER: 'gameover',
+    VICTORY: 'victory'
   };
+
+  let musicTimer = 0;
+  let musicStep = 0;
 
   let state = STATE.TITLE;
   let score = 0;
@@ -291,7 +313,10 @@
     titleOverlay.classList.toggle('hidden', state !== STATE.TITLE);
     pauseOverlay.classList.toggle('hidden', state !== STATE.PAUSED);
     gameOverOverlay.classList.toggle('hidden', state !== STATE.GAMEOVER);
-    pauseBtn.classList.toggle('hidden', state !== STATE.PLAYING && state !== STATE.PAUSED);
+    victoryOverlay.classList.toggle('hidden', state !== STATE.VICTORY);
+    const inRun = state === STATE.PLAYING || state === STATE.PAUSED;
+    pauseBtn.classList.toggle('hidden', !inRun);
+    restartTopBtn.classList.toggle('hidden', !inRun);
     pauseIcon.textContent = state === STATE.PAUSED ? '▶' : '⏸';
   }
 
@@ -515,7 +540,7 @@
     if (e.code === 'Space') {
       e.preventDefault();
       if (!e.repeat) {
-        if (state === STATE.TITLE || state === STATE.GAMEOVER) {
+        if (state === STATE.TITLE || state === STATE.GAMEOVER || state === STATE.VICTORY) {
           startGame();
         } else {
           player.jumpBuffer = 0.14;
@@ -569,6 +594,8 @@
   resumeBtn.addEventListener('click', togglePause);
   restartFromPauseBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', startGame);
+  restartTopBtn.addEventListener('click', startGame);
+  playAgainBtn.addEventListener('click', startGame);
   pauseBtn.addEventListener('click', togglePause);
   muteBtn.addEventListener('click', () => Sound.toggleMute());
 
@@ -594,6 +621,13 @@
       // Gentle scarf sway on title screen
       updateScarf(dt, 110);
       return;
+    }
+
+    // Gentle background fantasy music arpeggio
+    musicTimer -= dt;
+    if (musicTimer <= 0) {
+      musicTimer = 0.42;
+      Sound.musicNote(musicStep++);
     }
 
     // Difficulty ramp (Level 1 stays gentle for beginners)
@@ -779,13 +813,10 @@
           currentLevel = 2;
           addFloatingText(post.x, GROUND_Y - 140, `LEVEL 1 COMPLETE! +${bonus}`, '#4de0b2', 26);
         } else {
-          addFloatingText(
-            post.x,
-            GROUND_Y - 135,
-            highStabBonus > 0 ? `PERFECT! +${bonus}` : `DELIVERY +${bonus}!`,
-            '#ffe39c',
-            26
-          );
+          spawnBurst(post.x, GROUND_Y - 95, '#ffe39c', 26, 200);
+          spawnBurst(post.x, GROUND_Y - 95, '#4de0b2', 16, 170);
+          triggerVictory();
+          return;
         }
         spawnBurst(post.x, GROUND_Y - 95, '#ffe39c', 22, 180);
         spawnBurst(post.x, GROUND_Y - 95, '#4de0b2', 12, 150);
@@ -967,6 +998,20 @@
     shakeMag = 11;
     spawnBurst(player.x - 16, player.y - 46, col, 22, 190);
     addFloatingText(player.x, player.y - 102, label, '#ff7d95', 24);
+  }
+
+  function triggerVictory() {
+    const finalScore = Math.floor(score);
+    if (finalScore > bestScore) {
+      bestScore = finalScore;
+      localStorage.setItem(BEST_KEY, String(bestScore));
+    }
+    victoryScoreEl.textContent = finalScore.toLocaleString();
+    victoryBestEl.textContent = bestScore.toLocaleString();
+    victoryPotionsEl.textContent = String(potionsCollected);
+    victoryDeliveriesEl.textContent = String(deliveriesDone);
+    Sound.victory();
+    setState(STATE.VICTORY);
   }
 
   function endGame() {

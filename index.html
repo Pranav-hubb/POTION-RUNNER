@@ -16,6 +16,9 @@
         <button id="muteBtn" class="icon-btn" type="button" title="Mute / Unmute (M)" aria-label="Toggle sound">
           <span id="muteIcon">🔊</span>
         </button>
+        <button id="restartTopBtn" class="icon-btn hidden" type="button" title="Restart (R)" aria-label="Restart game">
+          <span>↻</span>
+        </button>
         <button id="pauseBtn" class="icon-btn hidden" type="button" title="Pause / Resume (P)" aria-label="Toggle pause">
           <span id="pauseIcon">⏸</span>
         </button>
@@ -73,6 +76,34 @@
           </div>
           <button id="restartBtn" class="primary-btn" type="button">Deliver Again</button>
           <p class="micro-hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to restart</p>
+        </div>
+      </section>
+      <!-- Victory Overlay -->
+      <section id="victoryOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <div class="emblem" aria-hidden="true">🏆</div>
+          <h2 class="overlay-heading">Delivery Complete!</h2>
+          <p class="subtitle">Both enchanted arenas conquered with care.</p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Score</span>
+              <span id="victoryScore" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Best</span>
+              <span id="victoryBest" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Potions</span>
+              <span id="victoryPotions" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Deliveries</span>
+              <span id="victoryDeliveries" class="stat-value">2</span>
+            </div>
+          </div>
+          <button id="playAgainBtn" class="primary-btn" type="button">Play Again</button>
+          <p class="micro-hint">Press <kbd>Space</kbd> or <kbd>R</kbd> to replay</p>
         </div>
       </section>
     </div>
