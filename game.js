@@ -126,7 +126,8 @@
   let time = 0;
   let shakeTime = 0;
   let shakeMag = 0;
-  let nextDeliveryDist = 150;
+  let nextDeliveryDist = 120;
+  let currentLevel = 1;
 
   // Input
   let duckHeld = false;
@@ -239,7 +240,9 @@
     lives = MAX_LIVES;
     shakeTime = 0;
     shakeMag = 0;
-    nextDeliveryDist = 150;
+    currentLevel = 1;
+    nextDeliveryDist = 120;
+    speed = 260;
 
     player.x = 165;
     player.y = GROUND_Y;
@@ -352,6 +355,28 @@
   }
 
   function spawnObstacle() {
+    if (currentLevel === 1) {
+      // Level 1: beginner-friendly stationary obstacles only
+      if (Math.random() < 0.52) {
+        obstacles.push({
+          type: 'bramble',
+          x: W + 30,
+          y: GROUND_Y,
+          w: 44,
+          h: 40
+        });
+      } else {
+        obstacles.push({
+          type: 'crate',
+          x: W + 30,
+          y: GROUND_Y,
+          w: 46,
+          h: 50
+        });
+      }
+      return;
+    }
+
     const roll = Math.random();
     if (roll < 0.42) {
       // Cursed thorny bramble
@@ -511,8 +536,12 @@
       return;
     }
 
-    // Difficulty ramp
-    speed = Math.min(690, 340 + distance * 0.24);
+    // Difficulty ramp (Level 1 stays gentle for beginners)
+    if (currentLevel === 1) {
+      speed = 260;
+    } else {
+      speed = Math.min(690, 340 + (distance - 120) * 0.24);
+    }
     const dx = speed * dt;
     distance += dx * 0.045;
     score += dx * 0.03;
@@ -672,7 +701,12 @@
           player.stability = 100;
         }
         Sound.delivery();
-        addFloatingText(post.x, GROUND_Y - 135, `DELIVERY +${bonus}!`, '#ffe39c', 26);
+        if (currentLevel === 1) {
+          currentLevel = 2;
+          addFloatingText(post.x, GROUND_Y - 140, `LEVEL 1 COMPLETE! +${bonus}`, '#4de0b2', 26);
+        } else {
+          addFloatingText(post.x, GROUND_Y - 135, `DELIVERY +${bonus}!`, '#ffe39c', 26);
+        }
         spawnBurst(post.x, GROUND_Y - 95, '#ffe39c', 22, 180);
         spawnBurst(post.x, GROUND_Y - 95, '#4de0b2', 12, 150);
       }
@@ -683,8 +717,12 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnObstacle();
-      const minInterval = Math.max(0.76, 1.55 - distance * 0.0009);
-      spawnTimer = minInterval + Math.random() * 0.65;
+      if (currentLevel === 1) {
+        spawnTimer = 2.0 + Math.random() * 0.65;
+      } else {
+        const minInterval = Math.max(0.76, 1.55 - distance * 0.0009);
+        spawnTimer = minInterval + Math.random() * 0.65;
+      }
     }
 
     // Spawn potions
@@ -1673,6 +1711,35 @@
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = 'rgba(248, 241, 223, 0.85)';
     ctx.fillText('STABILITY', barX, barY + 13);
+
+    // Level badge
+    ctx.textAlign = 'right';
+    ctx.font = '700 14px Georgia, serif';
+    ctx.fillStyle = '#ffe39c';
+    ctx.fillText(`Level ${currentLevel}`, W - 102, 22);
+
+    // Level 1 Tutorial Card
+    if (currentLevel === 1 && state === STATE.PLAYING) {
+      const boxW = 390;
+      const boxH = 54;
+      const boxX = (W - boxW) / 2;
+      const boxY = 14;
+      ctx.fillStyle = 'rgba(15, 19, 42, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, boxH, 12);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(245, 201, 107, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#ffe39c';
+      ctx.fillText('LEVEL 1: TUTORIAL DELIVERY', W / 2, boxY + 10);
+      ctx.font = '500 11.5px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(248, 241, 223, 0.92)';
+      ctx.fillText('Move carefully • Avoid obstacles • Keep stability high • Reach the delivery point', W / 2, boxY + 30);
+    }
   }
 
   function render() {
