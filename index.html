@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Potion Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <div class="canvas-frame">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Potion Runner game canvas"></canvas>
+
+      <!-- Minimal top-right utility controls -->
+      <div class="utility-bar">
+        <button id="muteBtn" class="icon-btn" type="button" title="Mute / Unmute (M)" aria-label="Toggle sound">
+          <span id="muteIcon">🔊</span>
+        </button>
+        <button id="pauseBtn" class="icon-btn hidden" type="button" title="Pause / Resume (P)" aria-label="Toggle pause">
+          <span id="pauseIcon">⏸</span>
+        </button>
+      </div>
+
+      <!-- Title Overlay -->
+      <section id="titleOverlay" class="overlay">
+        <div class="overlay-card">
+          <div class="emblem" aria-hidden="true">⚗️</div>
+          <h1 class="game-title">Potion Runner</h1>
+          <p class="subtitle">Deliver enchanted elixirs through the twilight wood</p>
+          <button id="startBtn" class="primary-btn" type="button">Begin Delivery</button>
+          <div class="controls-hint">
+            <span><kbd>Space</kbd> / <kbd>↑</kbd> / Tap — Jump (×2)</span>
+            <span><kbd>↓</kbd> / <kbd>S</kbd> — Slide</span>
+            <span><kbd>P</kbd> — Pause</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pauseOverlay" class="overlay hidden">
+        <div class="overlay-card compact">
+          <h2 class="overlay-heading">Paused</h2>
+          <p class="subtitle">Your potions are cooling safely.</p>
+          <div class="btn-row">
+            <button id="resumeBtn" class="primary-btn" type="button">Resume</button>
+            <button id="restartFromPauseBtn" class="secondary-btn" type="button">Restart</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameOverOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <div class="emblem" aria-hidden="true">💔</div>
+          <h2 class="overlay-heading">Flasks Shattered</h2>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Score</span>
+              <span id="finalScore" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Best</span>
+              <span id="bestScore" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Potions</span>
+              <span id="finalPotions" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Distance</span>
+              <span id="finalDistance" class="stat-value">0m</span>
+            </div>
+          </div>
+          <button id="restartBtn" class="primary-btn" type="button">Deliver Again</button>
+          <p class="micro-hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to restart</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
