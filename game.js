@@ -127,7 +127,11 @@
   let shakeTime = 0;
   let shakeMag = 0;
   let nextDeliveryDist = 120;
+  let deliveryStartDist = 0;
+  let deliveriesDone = 0;
   let currentLevel = 1;
+  let levelTimer = 45;
+  const LEVEL_DURATION = 45;
 
   // Input
   let duckHeld = false;
@@ -242,6 +246,9 @@
     shakeMag = 0;
     currentLevel = 1;
     nextDeliveryDist = 120;
+    deliveryStartDist = 0;
+    deliveriesDone = 0;
+    levelTimer = LEVEL_DURATION;
     speed = 260;
 
     player.x = 165;
@@ -595,6 +602,15 @@
     } else {
       speed = Math.min(690, 340 + (distance - 120) * 0.24);
     }
+
+    // Countdown timer per level
+    levelTimer -= dt;
+    if (levelTimer <= 0) {
+      levelTimer = 0;
+      addFloatingText(player.x, player.y - 102, "TIME'S UP!", '#ff5d7a', 26);
+      endGame();
+      return;
+    }
     const dx = speed * dt;
     distance += dx * 0.045;
     score += dx * 0.03;
@@ -745,9 +761,13 @@
       const inZone = Math.abs(post.x - player.x) <= 36;
       if (!post.delivered && inZone) {
         post.delivered = true;
+        deliveriesDone++;
+        const highStabBonus = player.carriedPotion && player.stability >= 75 ? 100 : 0;
         const stabilityBonus = player.carriedPotion ? Math.round(player.stability) : 0;
-        const bonus = (player.carriedPotion ? 150 : 60) + stabilityBonus;
+        const bonus = (player.carriedPotion ? 150 : 60) + stabilityBonus + highStabBonus;
         score += bonus;
+        deliveryStartDist = distance;
+        levelTimer = LEVEL_DURATION;
         if (player.carriedPotion) {
           player.stability = 100;
         } else {
@@ -759,7 +779,13 @@
           currentLevel = 2;
           addFloatingText(post.x, GROUND_Y - 140, `LEVEL 1 COMPLETE! +${bonus}`, '#4de0b2', 26);
         } else {
-          addFloatingText(post.x, GROUND_Y - 135, `DELIVERY +${bonus}!`, '#ffe39c', 26);
+          addFloatingText(
+            post.x,
+            GROUND_Y - 135,
+            highStabBonus > 0 ? `PERFECT! +${bonus}` : `DELIVERY +${bonus}!`,
+            '#ffe39c',
+            26
+          );
         }
         spawnBurst(post.x, GROUND_Y - 95, '#ffe39c', 22, 180);
         spawnBurst(post.x, GROUND_Y - 95, '#4de0b2', 12, 150);
@@ -1844,11 +1870,35 @@
     ctx.fillStyle = 'rgba(248, 241, 223, 0.85)';
     ctx.fillText('STABILITY', barX, barY + 13);
 
-    // Level badge
+    // Level & Remaining Time badge
     ctx.textAlign = 'right';
     ctx.font = '700 14px Georgia, serif';
     ctx.fillStyle = '#ffe39c';
-    ctx.fillText(`Level ${currentLevel}`, W - 102, 22);
+    ctx.fillText(`Level ${currentLevel}`, W - 102, 18);
+
+    const timeLeft = Math.ceil(levelTimer);
+    ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = timeLeft <= 10 ? '#ff5d7a' : '#f8f1df';
+    ctx.fillText(`⏱ ${timeLeft}s`, W - 102, 38);
+
+    // Delivery progress bar
+    const span = Math.max(1, nextDeliveryDist - deliveryStartDist);
+    const prog = Math.max(0, Math.min(1, (distance - deliveryStartDist) / span));
+    const pW = 110;
+    const pH = 7;
+    const pX = W - 102 - pW;
+    const pY = 60;
+    ctx.fillStyle = 'rgba(14, 18, 38, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(pX, pY, pW, pH, 4);
+    ctx.fill();
+    ctx.fillStyle = '#4de0b2';
+    ctx.beginPath();
+    ctx.roundRect(pX + 1, pY + 1, Math.max(0, (pW - 2) * prog), pH - 2, 3);
+    ctx.fill();
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(248, 241, 223, 0.8)';
+    ctx.fillText(`DELIVERY (${deliveriesDone})`, W - 102, pY + 11);
 
     // Level 1 Tutorial Card
     if (currentLevel === 1 && state === STATE.PLAYING) {
