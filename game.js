@@ -181,23 +181,42 @@
     color: Math.random() > 0.35 ? '#ffe794' : '#7cf5cf'
   }));
 
-  const treesFar = Array.from({ length: 14 }, (_, i) => ({
-    x: i * 90 + Math.random() * 35,
-    h: 110 + Math.random() * 85,
-    w: 36 + Math.random() * 26
+  const treesFar = Array.from({ length: 12 }, (_, i) => ({
+    x: i * 105 + Math.random() * 35,
+    h: 95 + Math.random() * 65,
+    w: 58 + Math.random() * 28,
+    palette: i % 3
   }));
 
-  const treesNear = Array.from({ length: 10 }, (_, i) => ({
-    x: i * 130 + Math.random() * 50,
-    h: 155 + Math.random() * 90,
-    w: 50 + Math.random() * 32,
-    hasLantern: i % 3 === 0
+  const treesNear = Array.from({ length: 9 }, (_, i) => ({
+    x: i * 145 + Math.random() * 40,
+    h: 140 + Math.random() * 75,
+    w: 76 + Math.random() * 34,
+    hasLantern: i % 2 === 0,
+    palette: i % 3
   }));
 
-  const groundMushrooms = Array.from({ length: 12 }, (_, i) => ({
-    x: i * 110 + Math.random() * 60,
-    scale: 0.7 + Math.random() * 0.65,
-    hue: i % 2 === 0 ? '#6ef2d6' : '#f28ae8'
+  const crystals = Array.from({ length: 8 }, (_, i) => ({
+    x: i * 160 + Math.random() * 55,
+    scale: 0.78 + Math.random() * 0.55,
+    color: ['#45f0df', '#ff6bd6', '#7b8cff', '#ffcf54'][i % 4]
+  }));
+
+  const potionShops = [
+    { x: 260, roofColor: '#b8426f', awningA: '#ffcf54', awningB: '#c93c66' },
+    { x: 860, roofColor: '#3f76b8', awningA: '#5cf0c7', awningB: '#2d5c94' }
+  ];
+
+  const clouds = Array.from({ length: 5 }, (_, i) => ({
+    x: i * 240 + Math.random() * 60,
+    y: 62 + Math.random() * 90,
+    scale: 0.75 + Math.random() * 0.55
+  }));
+
+  const groundMushrooms = Array.from({ length: 14 }, (_, i) => ({
+    x: i * 92 + Math.random() * 45,
+    scale: 0.72 + Math.random() * 0.65,
+    hue: ['#ff5d8f', '#4df0c8', '#b77dff', '#ffbe4f'][i % 4]
   }));
 
   // Helpers
@@ -468,13 +487,25 @@
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
 
     // Scroll background elements
+    for (const c of clouds) {
+      c.x -= dx * 0.08;
+      if (c.x < -140) c.x = W + 120 + Math.random() * 80;
+    }
     for (const t of treesFar) {
       t.x -= dx * 0.22;
-      if (t.x + t.w < -40) t.x = W + 40 + Math.random() * 60;
+      if (t.x + t.w < -60) t.x = W + 60 + Math.random() * 60;
+    }
+    for (const s of potionShops) {
+      s.x -= dx * 0.38;
+      if (s.x < -220) s.x = W + 240 + Math.random() * 140;
     }
     for (const t of treesNear) {
       t.x -= dx * 0.52;
-      if (t.x + t.w < -60) t.x = W + 60 + Math.random() * 70;
+      if (t.x + t.w < -80) t.x = W + 80 + Math.random() * 70;
+    }
+    for (const cr of crystals) {
+      cr.x -= dx * 0.78;
+      if (cr.x < -60) cr.x = W + 70 + Math.random() * 110;
     }
     for (const m of groundMushrooms) {
       m.x -= dx;
@@ -670,69 +701,160 @@
 
   // Drawing functions
   function drawSky() {
+    // Colorful golden-hour / enchanted storybook sky
     const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    grad.addColorStop(0, '#0f1433');
-    grad.addColorStop(0.52, '#222457');
-    grad.addColorStop(0.84, '#5a3869');
-    grad.addColorStop(1, '#9c5c5c');
+    grad.addColorStop(0, '#2a2d7c');
+    grad.addColorStop(0.38, '#5f4b9e');
+    grad.addColorStop(0.72, '#c86fa0');
+    grad.addColorStop(1, '#ffd093');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, GROUND_Y);
 
-    // Stars
+    // Subtle rainbow shimmer arc across the sky
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    const rbColors = ['#ff7eb6', '#ffd166', '#6ef2d6', '#72b5ff'];
+    rbColors.forEach((col, i) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(W * 0.56, GROUND_Y + 40, 420 - i * 11, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // Twinkling stars in upper sky
     for (const s of stars) {
-      const twinkle = 0.45 + 0.55 * Math.sin(time * s.speed + s.phase);
-      ctx.fillStyle = `rgba(255, 245, 214, ${twinkle.toFixed(2)})`;
+      if (s.y > 230) continue;
+      const twinkle = 0.4 + 0.6 * Math.sin(time * s.speed + s.phase);
+      ctx.fillStyle = `rgba(255, 250, 224, ${twinkle.toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Glowing Crescent Moon
-    const moonX = 770;
-    const moonY = 98;
-    const moonGlow = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 92);
-    moonGlow.addColorStop(0, 'rgba(255, 232, 168, 0.42)');
-    moonGlow.addColorStop(1, 'rgba(255, 232, 168, 0)');
+    const moonX = 810;
+    const moonY = 86;
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 88);
+    moonGlow.addColorStop(0, 'rgba(255, 240, 178, 0.55)');
+    moonGlow.addColorStop(1, 'rgba(255, 240, 178, 0)');
     ctx.fillStyle = moonGlow;
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 92, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 88, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#fff0c4';
+    ctx.fillStyle = '#fff5cc';
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 30, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#181c42';
+    ctx.fillStyle = '#3b3789';
     ctx.beginPath();
-    ctx.arc(moonX + 11, moonY - 6, 26, 0, Math.PI * 2);
+    ctx.arc(moonX + 10, moonY - 6, 23, 0, Math.PI * 2);
     ctx.fill();
 
-    // Distant floating castle silhouette
+    // Fluffy colorful clouds
+    for (const c of clouds) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(c.scale, c.scale);
+      ctx.fillStyle = 'rgba(255, 230, 236, 0.55)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.arc(24, -8, 28, 0, Math.PI * 2);
+      ctx.arc(54, 0, 22, 0, Math.PI * 2);
+      ctx.arc(26, 8, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Colorful Magical Castle on a distant hilltop
+    drawMagicalCastle(230, GROUND_Y - 118);
+  }
+
+  function drawMagicalCastle(cx, baseY) {
     ctx.save();
-    const castleY = 178 + Math.sin(time * 0.7) * 5;
-    const castleX = 240;
-    ctx.fillStyle = 'rgba(30, 28, 66, 0.65)';
-    // Island rock
+    ctx.translate(cx, baseY);
+
+    // Hill beneath castle
+    ctx.fillStyle = '#4e3f7e';
     ctx.beginPath();
-    ctx.moveTo(castleX - 58, castleY);
-    ctx.lineTo(castleX + 58, castleY);
-    ctx.lineTo(castleX + 26, castleY + 34);
-    ctx.lineTo(castleX - 6, castleY + 50);
-    ctx.lineTo(castleX - 38, castleY + 26);
+    ctx.ellipse(0, 32, 130, 56, 0, Math.PI, 0);
+    ctx.fill();
+
+    // Soft magical aura behind the central spire
+    const aura = ctx.createRadialGradient(0, -82, 10, 0, -82, 120);
+    aura.addColorStop(0, 'rgba(255, 226, 138, 0.42)');
+    aura.addColorStop(1, 'rgba(255, 130, 200, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -82, 120, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main stone walls
+    ctx.fillStyle = '#e7d9f2';
+    ctx.strokeStyle = '#6c5694';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-52, -46, 104, 62);
+    ctx.strokeRect(-52, -46, 104, 62);
+
+    // Left & right towers
+    ctx.fillStyle = '#d7c5eb';
+    ctx.fillRect(-74, -76, 26, 92);
+    ctx.fillRect(48, -76, 26, 92);
+    // Central tall tower
+    ctx.fillStyle = '#f2e6fc';
+    ctx.fillRect(-20, -104, 40, 120);
+
+    // Colorful pointed roofs
+    ctx.fillStyle = '#e84c88';
+    drawTriangle(-82, -76, -61, -124, -40, -76);
+    drawTriangle(40, -76, 61, -124, 82, -76);
+    ctx.fillStyle = '#4a8fe7';
+    drawTriangle(-28, -104, 0, -162, 28, -104);
+
+    // Roof trim gold bands
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(-78, -78, 34, 4);
+    ctx.fillRect(44, -78, 34, 4);
+    ctx.fillRect(-24, -106, 48, 5);
+
+    // Fluttering royal banners
+    const wave = Math.sin(time * 5) * 4;
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(0, -162);
+    ctx.lineTo(22, -156 + wave);
+    ctx.lineTo(0, -149);
     ctx.closePath();
     ctx.fill();
-    // Spires
-    ctx.fillRect(castleX - 34, castleY - 46, 16, 46);
-    ctx.fillRect(castleX - 10, castleY - 68, 22, 68);
-    ctx.fillRect(castleX + 18, castleY - 40, 14, 40);
-    drawTriangle(castleX - 38, castleY - 46, castleX - 26, castleY - 76, castleX - 14, castleY - 46);
-    drawTriangle(castleX - 14, castleY - 68, castleX + 1, castleY - 104, castleX + 16, castleY - 68);
-    drawTriangle(castleX + 15, castleY - 40, castleX + 25, castleY - 66, castleX + 35, castleY - 40);
-    // Warm tiny windows
-    ctx.fillStyle = '#ffd982';
-    ctx.fillRect(castleX - 2, castleY - 52, 5, 7);
-    ctx.fillRect(castleX - 28, castleY - 30, 4, 6);
-    ctx.fillRect(castleX + 23, castleY - 26, 4, 6);
+
+    ctx.fillStyle = '#4ef0d0';
+    ctx.beginPath();
+    ctx.moveTo(-61, -124);
+    ctx.lineTo(-46, -120 - wave * 0.6);
+    ctx.lineTo(-61, -114);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing golden arch gate & windows
+    ctx.fillStyle = '#5c3c7a';
+    ctx.beginPath();
+    ctx.arc(0, 16, 16, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffe28a';
+    const winPositions = [
+      [-61, -60], [61, -60],
+      [-8, -86], [8, -86],
+      [-32, -26], [32, -26]
+    ];
+    for (const [wx, wy] of winPositions) {
+      ctx.beginPath();
+      ctx.roundRect(wx - 4, wy - 7, 8, 12, [4, 4, 0, 0]);
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -745,81 +867,293 @@
     ctx.fill();
   }
 
+  function drawStorybookTree(x, baseY, w, h, palette, hasLantern) {
+    const colors = [
+      ['#2d9d78', '#42c997', '#7cf2be'], // Emerald forest
+      ['#3b7dd8', '#56a8ff', '#9cd1ff'], // Enchanted teal-blue
+      ['#b852a2', '#e072c6', '#ffaee5']  // Blossom violet-pink
+    ][palette % 3];
+
+    // Curved wooden trunk
+    ctx.fillStyle = '#6b4226';
+    ctx.fillRect(x - w * 0.13, baseY - h * 0.48, w * 0.26, h * 0.48);
+
+    // Layered colorful rounded canopy
+    ctx.fillStyle = colors[0];
+    ctx.beginPath();
+    ctx.arc(x - w * 0.22, baseY - h * 0.56, w * 0.34, 0, Math.PI * 2);
+    ctx.arc(x + w * 0.22, baseY - h * 0.54, w * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = colors[1];
+    ctx.beginPath();
+    ctx.arc(x, baseY - h * 0.72, w * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright highlight crown
+    ctx.fillStyle = colors[2];
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath();
+    ctx.arc(x - w * 0.1, baseY - h * 0.82, w * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Hanging glowing lantern
+    if (hasLantern) {
+      const lx = x + w * 0.28;
+      const ly = baseY - h * 0.42;
+      ctx.strokeStyle = '#3a2210';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lx, baseY - h * 0.55);
+      ctx.lineTo(lx, ly);
+      ctx.stroke();
+
+      const glow = ctx.createRadialGradient(lx, ly + 4, 2, lx, ly + 4, 30);
+      glow.addColorStop(0, 'rgba(255, 224, 122, 0.7)');
+      glow.addColorStop(1, 'rgba(255, 224, 122, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, ly + 4, 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffe999';
+      ctx.beginPath();
+      ctx.roundRect(lx - 4, ly, 8, 10, 3);
+      ctx.fill();
+    }
+  }
+
+  function drawPotionShop(shop) {
+    const x = shop.x;
+    const baseY = GROUND_Y;
+    ctx.save();
+    ctx.translate(x, baseY);
+
+    // Cozy cottage body
+    ctx.fillStyle = '#f8e6c8';
+    ctx.strokeStyle = '#70492e';
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(-58, -94, 116, 94);
+    ctx.strokeRect(-58, -94, 116, 94);
+
+    // Timber frame beams
+    ctx.fillStyle = '#7c4d2f';
+    ctx.fillRect(-58, -94, 8, 94);
+    ctx.fillRect(50, -94, 8, 94);
+    ctx.fillRect(-58, -50, 116, 6);
+
+    // Pointed shingled roof
+    ctx.fillStyle = shop.roofColor;
+    ctx.beginPath();
+    ctx.moveTo(-72, -92);
+    ctx.lineTo(0, -148);
+    ctx.lineTo(72, -92);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#3b2135';
+    ctx.stroke();
+
+    // Cute chimney with puff of purple smoke
+    ctx.fillStyle = '#7a6f82';
+    ctx.fillRect(28, -142, 16, 30);
+    ctx.fillStyle = 'rgba(255, 210, 245, 0.55)';
+    const puff = Math.sin(time * 2.5 + x * 0.02) * 5;
+    ctx.beginPath();
+    ctx.arc(36 + puff, -152, 8, 0, Math.PI * 2);
+    ctx.arc(46 + puff * 1.3, -162, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Striped awning over shop window
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? shop.awningA : shop.awningB;
+      ctx.fillRect(-54 + i * 18, -52, 18, 13);
+    }
+
+    // Warm lit shop window
+    ctx.fillStyle = '#ffe082';
+    ctx.fillRect(-44, -38, 42, 26);
+    ctx.strokeStyle = '#70492e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-44, -38, 42, 26);
+    // Tiny potion silhouettes inside window
+    ctx.fillStyle = '#ff4f79';
+    ctx.beginPath();
+    ctx.arc(-34, -18, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#45e6c2';
+    ctx.beginPath();
+    ctx.arc(-22, -18, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5c9eff';
+    ctx.beginPath();
+    ctx.arc(-11, -18, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Arched wooden door
+    ctx.fillStyle = '#6e4226';
+    ctx.beginPath();
+    ctx.roundRect(12, -46, 28, 46, [14, 14, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(33, -22, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hanging potion sign bracket
+    ctx.fillStyle = '#3b2416';
+    ctx.fillRect(58, -76, 20, 4);
+    ctx.fillStyle = '#4de0b2';
+    ctx.beginPath();
+    ctx.arc(70, -64, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff5cc';
+    ctx.fillRect(67, -74, 6, 4);
+
+    ctx.restore();
+  }
+
+  function drawGlowingCrystal(cr) {
+    const s = cr.scale;
+    ctx.save();
+    ctx.translate(cr.x, GROUND_Y);
+
+    // Radiant glow
+    const gl = ctx.createRadialGradient(0, -18 * s, 3, 0, -18 * s, 44 * s);
+    gl.addColorStop(0, cr.color + '88');
+    gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl;
+    ctx.beginPath();
+    ctx.arc(0, -18 * s, 44 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Faceted crystal cluster
+    const drawShard = (ox, h, w, tilt) => {
+      ctx.save();
+      ctx.translate(ox, 0);
+      ctx.rotate(tilt);
+      ctx.fillStyle = cr.color;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.72);
+      ctx.lineTo(0, -h);
+      ctx.lineTo(w * 0.35, -h * 0.72);
+      ctx.lineTo(w / 2, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bright facet highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.moveTo(0, -h);
+      ctx.lineTo(w * 0.35, -h * 0.72);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    drawShard(-10 * s, 26 * s, 11 * s, -0.25);
+    drawShard(10 * s, 22 * s, 10 * s, 0.28);
+    drawShard(0, 38 * s, 14 * s, 0.02);
+    ctx.restore();
+  }
+
   function drawParallaxForest() {
-    // Distant mountain ridge
-    ctx.fillStyle = '#241f49';
+    // Distant colorful rolling hills
+    ctx.fillStyle = '#5a4d94';
     ctx.beginPath();
     ctx.moveTo(0, GROUND_Y);
-    for (let x = 0; x <= W; x += 80) {
-      const y = GROUND_Y - 110 - Math.sin(x * 0.008 + 1.2) * 38 - Math.cos(x * 0.019) * 18;
+    for (let x = 0; x <= W; x += 60) {
+      const y = GROUND_Y - 82 - Math.sin(x * 0.009 + 0.8) * 32 - Math.cos(x * 0.02) * 14;
       ctx.lineTo(x, y);
     }
     ctx.lineTo(W, GROUND_Y);
     ctx.closePath();
     ctx.fill();
 
-    // Far trees
-    ctx.fillStyle = '#1d1c3d';
+    // Closer lush teal-green hill
+    ctx.fillStyle = '#2d6e66';
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    for (let x = 0; x <= W; x += 50) {
+      const y = GROUND_Y - 38 - Math.sin(x * 0.012 + 2.4) * 18;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Far storybook trees
     for (const t of treesFar) {
-      ctx.fillRect(t.x + t.w * 0.4, GROUND_Y - t.h * 0.35, t.w * 0.2, t.h * 0.35);
-      drawTriangle(t.x, GROUND_Y - t.h * 0.24, t.x + t.w * 0.5, GROUND_Y - t.h, t.x + t.w, GROUND_Y - t.h * 0.24);
-      drawTriangle(t.x + 6, GROUND_Y - t.h * 0.5, t.x + t.w * 0.5, GROUND_Y - t.h * 1.12, t.x + t.w - 6, GROUND_Y - t.h * 0.5);
+      drawStorybookTree(t.x, GROUND_Y - 12, t.w, t.h, t.palette, false);
     }
 
-    // Near trees + hanging lanterns
-    for (const t of treesNear) {
-      ctx.fillStyle = '#131630';
-      ctx.fillRect(t.x + t.w * 0.4, GROUND_Y - t.h * 0.4, t.w * 0.2, t.h * 0.4);
-      drawTriangle(t.x, GROUND_Y - t.h * 0.28, t.x + t.w * 0.5, GROUND_Y - t.h, t.x + t.w, GROUND_Y - t.h * 0.28);
+    // Cozy Potion Shops scrolling in midground
+    for (const s of potionShops) {
+      drawPotionShop(s);
+    }
 
-      if (t.hasLantern) {
-        const lx = t.x + t.w * 0.72;
-        const ly = GROUND_Y - t.h * 0.36;
-        const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
-        glow.addColorStop(0, 'rgba(255, 214, 112, 0.55)');
-        glow.addColorStop(1, 'rgba(255, 214, 112, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(lx, ly, 36, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffe294';
-        ctx.fillRect(lx - 3, ly - 4, 6, 8);
-      }
+    // Near colorful trees with glowing lanterns
+    for (const t of treesNear) {
+      drawStorybookTree(t.x, GROUND_Y, t.w, t.h, t.palette, t.hasLantern);
+    }
+
+    // Glowing crystal clusters along the forest edge
+    for (const cr of crystals) {
+      drawGlowingCrystal(cr);
     }
   }
 
   function drawGround() {
-    // Mossy upper lip
-    ctx.fillStyle = '#2e5e4e';
-    ctx.fillRect(0, GROUND_Y, W, 12);
+    // Lush colorful mossy grass border
+    ctx.fillStyle = '#38b87c';
+    ctx.fillRect(0, GROUND_Y - 2, W, 14);
+    ctx.fillStyle = '#227a57';
+    ctx.fillRect(0, GROUND_Y + 8, W, 6);
 
-    // Cobblestone path body
-    const g = ctx.createLinearGradient(0, GROUND_Y + 10, 0, H);
-    g.addColorStop(0, '#3a344c');
-    g.addColorStop(1, '#191627');
+    // Warm storybook cobblestone stone pathway
+    const g = ctx.createLinearGradient(0, GROUND_Y + 12, 0, H);
+    g.addColorStop(0, '#8e7fa3');
+    g.addColorStop(0.55, '#64587d');
+    g.addColorStop(1, '#3d3452');
     ctx.fillStyle = g;
-    ctx.fillRect(0, GROUND_Y + 10, W, H - GROUND_Y - 10);
+    ctx.fillRect(0, GROUND_Y + 12, W, H - GROUND_Y - 12);
 
-    // Scrolling cobblestones
-    const offset = (distance * 22.2) % 64;
-    ctx.fillStyle = 'rgba(255, 240, 220, 0.08)';
-    for (let x = -offset; x < W + 64; x += 64) {
+    // Scrolling detailed stepping stones
+    const offset = (distance * 22.2) % 72;
+    for (let x = -offset; x < W + 72; x += 72) {
+      // Upper stone row
+      ctx.fillStyle = '#b4a5c7';
       ctx.beginPath();
-      ctx.roundRect(x + 6, GROUND_Y + 20, 48, 18, 6);
+      ctx.roundRect(x + 6, GROUND_Y + 19, 58, 22, 8);
       ctx.fill();
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.28)';
       ctx.beginPath();
-      ctx.roundRect(x + 28, GROUND_Y + 46, 52, 20, 6);
+      ctx.roundRect(x + 12, GROUND_Y + 22, 42, 6, 4);
+      ctx.fill();
+
+      // Lower offset stone row
+      ctx.fillStyle = '#9c8cb3';
+      ctx.beginPath();
+      ctx.roundRect(x + 36, GROUND_Y + 47, 60, 24, 9);
       ctx.fill();
     }
 
-    // Glowing forest mushrooms along the edge
+    // Colorful fantasy mushrooms & tiny wildflowers along the path edge
     for (const m of groundMushrooms) {
       const s = m.scale;
-      ctx.fillStyle = '#d9ccb8';
+      ctx.fillStyle = '#f5e6cf';
       ctx.fillRect(m.x - 3 * s, GROUND_Y - 9 * s, 6 * s, 10 * s);
       ctx.fillStyle = m.hue;
       ctx.beginPath();
-      ctx.arc(m.x, GROUND_Y - 9 * s, 9 * s, Math.PI, 0);
+      ctx.arc(m.x, GROUND_Y - 9 * s, 9.5 * s, Math.PI, 0);
+      ctx.fill();
+      // Cute white mushroom spots
+      ctx.fillStyle = '#fff9ee';
+      ctx.beginPath();
+      ctx.arc(m.x - 3.5 * s, GROUND_Y - 13 * s, 1.8 * s, 0, Math.PI * 2);
+      ctx.arc(m.x + 3 * s, GROUND_Y - 11.5 * s, 1.5 * s, 0, Math.PI * 2);
       ctx.fill();
     }
   }
