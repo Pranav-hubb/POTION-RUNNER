@@ -130,6 +130,8 @@
 
   // Input
   let duckHeld = false;
+  let leftHeld = false;
+  let rightHeld = false;
 
   // Entities
   const player = {
@@ -237,7 +239,9 @@
     shakeMag = 0;
     nextDeliveryDist = 150;
 
+    player.x = 165;
     player.y = GROUND_Y;
+    player.vx = 0;
     player.vy = 0;
     player.jumpsLeft = 2;
     player.grounded = true;
@@ -246,6 +250,11 @@
     player.runCycle = 0;
     player.squashX = 1;
     player.squashY = 1;
+    player.tilt = 0;
+    player.coyoteTimer = 0;
+    player.jumpBuffer = 0;
+    player.instability = 0;
+    player.bubbleTimer = 0;
     player.scarfPoints.forEach((p, i) => {
       p.x = player.x - i * 8;
       p.y = player.y - 46;
@@ -259,6 +268,8 @@
     spawnTimer = 1.15;
     potionTimer = 0.55;
     duckHeld = false;
+    leftHeld = false;
+    rightHeld = false;
   }
 
   function setState(next) {
@@ -412,19 +423,38 @@
 
   // Input listeners
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if (e.code === 'Space') {
       e.preventDefault();
-      if (!e.repeat) triggerJump();
+      if (!e.repeat) {
+        if (state === STATE.TITLE || state === STATE.GAMEOVER) {
+          startGame();
+        } else {
+          player.jumpBuffer = 0.14;
+          triggerJump();
+        }
+      }
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (!e.repeat) {
+        player.jumpBuffer = 0.14;
+        triggerJump();
+      }
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
       e.preventDefault();
       duckHeld = true;
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      e.preventDefault();
+      leftHeld = true;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      e.preventDefault();
+      rightHeld = true;
     } else if (e.code === 'KeyM') {
       Sound.toggleMute();
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       togglePause();
     } else if (e.code === 'Enter' && (state === STATE.TITLE || state === STATE.GAMEOVER)) {
       startGame();
-    } else if (e.code === 'KeyR' && (state === STATE.GAMEOVER || state === STATE.PAUSED)) {
+    } else if (e.code === 'KeyR') {
       startGame();
     }
   });
@@ -432,6 +462,10 @@
   window.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowDown' || e.code === 'KeyS') {
       duckHeld = false;
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      leftHeld = false;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      rightHeld = false;
     }
   });
 
@@ -517,10 +551,37 @@
       if (m.x < -40) m.x = W + 40 + Math.random() * 90;
     }
 
-    // Player physics
+    // Smooth horizontal movement (Arrow Left/Right or A/D)
+    const moveDir = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0);
+    const maxMoveSpeed = 320;
+    const accel = moveDir !== 0 ? 2200 : 1800;
+    const targetVx = moveDir * maxMoveSpeed;
+    if (player.vx < targetVx) {
+      player.vx = Math.min(targetVx, player.vx + accel * dt);
+    } else if (player.vx > targetVx) {
+      player.vx = Math.max(targetVx, player.vx - accel * dt);
+    }
+    player.x = Math.max(85, Math.min(W - 140, player.x + player.vx * dt));
+
+    // Player vertical physics with coyote time & jump buffer
     player.ducking = duckHeld && player.grounded;
     if (duckHeld && !player.grounded) {
       player.vy += 1750 * dt; // Fast-fall when holding down mid-air
+    }
+
+    if (player.grounded) {
+      player.coyoteTimer = 0.11;
+    } else {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+
+    if (player.jumpBuffer > 0) {
+      player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+      if (player.coyoteTimer > 0 && player.jumpsLeft > 0) {
+        player.jumpBuffer = 0;
+        player.coyoteTimer = 0;
+        triggerJump();
+      }
     }
 
     const gravity = 1850;
@@ -539,10 +600,28 @@
       player.jumpsLeft = 2;
     }
 
-    // Ease squash & stretch back to normal
+    // Ease squash, stretch, and forward/back tilt smoothly
     player.squashX += (1 - player.squashX) * Math.min(1, dt * 14);
     player.squashY += (1 - player.squashY) * Math.min(1, dt * 14);
+    const targetTilt = (player.vx / maxMoveSpeed) * 0.14;
+    player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 12);
     player.runCycle += dt * (speed / 28);
+
+    // Ambient bubbles from the unstable potion satchel
+    player.bubbleTimer -= dt;
+    if (player.bubbleTimer <= 0) {
+      player.bubbleTimer = 0.24 + Math.random() * 0.28;
+      particles.push({
+        x: player.x - 16 + (Math.random() - 0.5) * 6,
+        y: player.y - (player.ducking ? 34 : 52),
+        vx: -speed * 0.18 + (Math.random() - 0.5) * 28,
+        vy: -55 - Math.random() * 45,
+        r: 2 + Math.random() * 2.5,
+        color: Math.random() > 0.4 ? '#39e0a6' : '#ffe39c',
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8
+      });
+    }
 
     updateScarf(dt, speed);
 
