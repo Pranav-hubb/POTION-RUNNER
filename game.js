@@ -145,6 +145,11 @@
     runCycle: 0,
     squashX: 1,
     squashY: 1,
+    tilt: 0,
+    coyoteTimer: 0,
+    jumpBuffer: 0,
+    instability: 0,
+    bubbleTimer: 0,
     scarfPoints: Array.from({ length: 7 }, (_, i) => ({ x: 165 - i * 8, y: GROUND_Y - 46 }))
   };
 
