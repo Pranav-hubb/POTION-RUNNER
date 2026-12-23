@@ -378,6 +378,59 @@
     }
 
     const roll = Math.random();
+    if (currentLevel >= 2) {
+      // Level 2+: moving hazards + classic obstacles
+      if (roll < 0.24) {
+        obstacles.push({
+          type: 'fireball',
+          x: W + 40,
+          y: GROUND_Y - 76,
+          baseY: GROUND_Y - 76,
+          w: 36,
+          h: 36,
+          phase: Math.random() * Math.PI * 2
+        });
+      } else if (roll < 0.48) {
+        obstacles.push({
+          type: 'barrier',
+          x: W + 40,
+          y: GROUND_Y,
+          w: 34,
+          h: 82,
+          phase: Math.random() * Math.PI * 2
+        });
+      } else if (roll < 0.68) {
+        obstacles.push({
+          type: 'pendulum',
+          x: W + 40,
+          y: GROUND_Y - 96,
+          w: 38,
+          h: 38,
+          pivotY: GROUND_Y - 210,
+          phase: Math.random() * Math.PI * 2
+        });
+      } else if (roll < 0.84) {
+        obstacles.push({
+          type: 'crate',
+          x: W + 30,
+          y: GROUND_Y,
+          w: 46,
+          h: 52
+        });
+      } else {
+        const high = Math.random() > 0.35;
+        obstacles.push({
+          type: 'bat',
+          x: W + 40,
+          y: high ? GROUND_Y - 76 : GROUND_Y - 122,
+          w: 52,
+          h: 34,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      return;
+    }
+
     if (roll < 0.42) {
       // Cursed thorny bramble
       const w = 44 + Math.random() * 14;
@@ -660,12 +713,13 @@
     // Potion stability mechanic: moving too quickly drains stability
     if (player.carriedPotion) {
       const movingFast = Math.abs(player.vx) > 235;
+      const drainMult = currentLevel >= 2 ? 1.35 : 1.0;
       if (movingFast) {
-        player.stability = Math.max(0, player.stability - 12 * dt);
-      } else if (speed > 560) {
-        player.stability = Math.max(0, player.stability - 3.2 * dt);
+        player.stability = Math.max(0, player.stability - 12 * drainMult * dt);
+      } else if (speed > 520) {
+        player.stability = Math.max(0, player.stability - 3.6 * drainMult * dt);
       } else {
-        player.stability = Math.min(100, player.stability + 2.2 * dt);
+        player.stability = Math.min(100, player.stability + 2.0 * dt);
       }
 
       if (player.stability <= 0) {
@@ -741,13 +795,23 @@
       h: pH
     };
 
-    // Update obstacles with solid collision for crates
+    // Update obstacles with solid collision for crates & moving hazard patterns
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
-      o.x -= dx * (o.type === 'bat' ? 1.14 : 1);
+      o.x -= dx * (o.type === 'bat' || o.type === 'fireball' ? 1.14 : 1);
 
+      if (o.type === 'fireball') {
+        o.y = o.baseY + Math.sin(time * 4.2 + o.phase) * 46;
+      } else if (o.type === 'barrier') {
+        const lift = (Math.sin(time * 2.8 + o.phase) * 0.5 + 0.5) * 68;
+        o.y = GROUND_Y - lift;
+      } else if (o.type === 'pendulum') {
+        o.swingX = Math.sin(time * 3.0 + o.phase) * 34;
+      }
+
+      const ox = o.type === 'pendulum' ? o.x + (o.swingX || 0) : o.x;
       const box = {
-        x: o.x - o.w * 0.42,
+        x: ox - o.w * 0.42,
         y: o.y - o.h * 0.9,
         w: o.w * 0.84,
         h: o.h * 0.85
@@ -895,12 +959,19 @@
 
   // Drawing functions
   function drawSky() {
-    // Colorful golden-hour / enchanted storybook sky
+    // Colorful golden-hour (Level 1) or mystical twilight crimson-violet arena (Level 2+)
     const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    grad.addColorStop(0, '#2a2d7c');
-    grad.addColorStop(0.38, '#5f4b9e');
-    grad.addColorStop(0.72, '#c86fa0');
-    grad.addColorStop(1, '#ffd093');
+    if (currentLevel >= 2) {
+      grad.addColorStop(0, '#19143d');
+      grad.addColorStop(0.4, '#442068');
+      grad.addColorStop(0.75, '#9d3669');
+      grad.addColorStop(1, '#f08a6d');
+    } else {
+      grad.addColorStop(0, '#2a2d7c');
+      grad.addColorStop(0.38, '#5f4b9e');
+      grad.addColorStop(0.72, '#c86fa0');
+      grad.addColorStop(1, '#ffd093');
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, GROUND_Y);
 
@@ -1426,6 +1497,67 @@
       ctx.fillStyle = '#45b6ff';
       ctx.beginPath();
       ctx.arc(0, -o.h / 2, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (o.type === 'fireball') {
+      ctx.save();
+      ctx.translate(o.x, o.y - o.h * 0.45);
+      const gl = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+      gl.addColorStop(0, 'rgba(255, 196, 77, 0.8)');
+      gl.addColorStop(0.55, 'rgba(255, 92, 48, 0.45)');
+      gl.addColorStop(1, 'rgba(255, 92, 48, 0)');
+      ctx.fillStyle = gl;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ff5733';
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath();
+      ctx.arc(-2, -2, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (o.type === 'barrier') {
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      const g = ctx.createLinearGradient(-o.w / 2, -o.h, o.w / 2, 0);
+      g.addColorStop(0, '#7b4dff');
+      g.addColorStop(1, '#e84cff');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#ffd1ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-o.w / 2, -o.h, o.w, o.h, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillRect(-3, -o.h + 12, 6, o.h - 24);
+      ctx.restore();
+    } else if (o.type === 'pendulum') {
+      const bobX = o.x + (o.swingX || 0);
+      const bobY = o.y - o.h * 0.45;
+      ctx.save();
+      ctx.strokeStyle = '#d4c3e8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.pivotY);
+      ctx.lineTo(bobX, bobY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#3b2459';
+      ctx.strokeStyle = '#ff8a5c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(bobX, bobY, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffcf54';
+      ctx.beginPath();
+      ctx.arc(bobX, bobY, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     } else if (o.type === 'bat') {
